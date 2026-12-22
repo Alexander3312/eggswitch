@@ -1,0 +1,12 @@
+{
+    "description": "Lets server owners switch their server to a different, admin-approved game (egg) by reinstalling it, with an optional safety backup first.",
+    "autoload": {
+        "psr-4": {
+            "EggSwitch\\": "src/"
+        }
+    },
+    "config": {
+        "autoloader-suffix": "EggswitchExtension"
+    },
+    "license": "GPL-3.0-or-later"
+}

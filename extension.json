@@ -1,0 +1,43 @@
+{
+    "$schema": "./node_modules/@pterodactyl/sdk/manifest.schema.json",
+    "id": "eggswitch",
+    "name": "Egg Switch",
+    "version": "2.0.0",
+    "requires": {
+        "panel": "^2.0.0-dev",
+        "sdk": ">=2.0.0-beta.6 <3.0",
+        "php": "^8.3"
+    },
+    "description": "Lets server owners switch their server to a different, admin-approved game (egg) by reinstalling it, with an optional safety backup first.",
+    "author": "Alexander3312",
+    "provider": "EggSwitch\\EggSwitchProvider",
+    "ui": {
+        "entry": "dist/client.js",
+        "mode": "native",
+        "prefix": "es",
+        "screens": [
+            {
+                "id": "switch",
+                "area": "server",
+                "path": "eggswitch",
+                "nav": {
+                    "label": "Switch game",
+                    "icon": "repeat"
+                },
+                "when": {
+                    "runtime": true
+                }
+            },
+            {
+                "id": "allowed-eggs",
+                "area": "admin",
+                "path": "eggswitch",
+                "nav": {
+                    "label": "Egg Switch",
+                    "icon": "repeat"
+                }
+            }
+        ]
+    },
+    "icon": "repeat"
+}

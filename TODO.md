@@ -1,58 +1,28 @@
-# TODO / Known limitations
+# TODO
 
-Things that are missing, incomplete, or worth revisiting. Not a promise of when (or whether) any of these will happen — just a place to keep track so nothing gets forgotten. Pull requests are welcome on any of these points.
+Known gaps, open questions and ideas for the 2.0 version. Pull requests are welcome; for the open questions (the first list), please open an issue first so the behaviour can be agreed on.
 
-## No automated test suite
+## Open questions and ideas
 
-There's no PHPUnit suite. Every feature has been verified by hand, and nothing re-runs automatically after a change. See the checklist in [`DEVELOPMENT.md`](DEVELOPMENT.md).
+- **The current egg** stays in the list (badge "Current game") and can be "switched" to, which wipes and reinstalls the same game. Label it "Reinstall" or hide it?
+- **Subusers**: only the owner and root administrators can switch. A dedicated permission, attributable to subusers, would be checked in `EggSwitchScopeService` and nowhere else.
+- **Restrict eggs by node** (ARM, resources, image availability).
+- **"Restore the previous game"** button after a switch (put the old egg back and restore the safety backup).
+- **Grouping**: an egg with several tags is repeated under each of them. One category per whitelist entry (pre-filled with the first tag, editable by the admin) would avoid the repeats.
+- **Translations**: language files (`loadExtensionTranslations()`, `useExtensionTranslation`) for the screens and the banner, which are English only for now.
+- **Admin screen, sorting and filtering**: the headers do not sort and there are no per-column value filters; the screen has one search box, one filter by list ("offered in the tab", "for other extensions", "offered nowhere", "egg deleted") and a "Sort by" choice (egg ID, egg, display name) that sorts the whole list. The SDK table sorts only the page it is shown, which is why the headers do not sort. The egg picker is a flat list sorted by name (tags in brackets): nests are gone and the select has no groups.
+- **Switches started by another extension only** (low priority): when the whitelist offers eggs to other extensions only, the "Switch game" tab and the console banner are hidden, so a switch started from that extension cannot be followed or cancelled in Egg Switch.
+- **Console banner at rest**: it reads the request when the console opens and when the browser tab regains focus, but does not poll while nothing runs. A switch started elsewhere while the user stays on the console shows up only then. Polling at rest costs one request per open console every few seconds.
+- **Admin screen, `description`** is capped at 5,000 characters: a longer description copied from 1.x is kept as is, but its entry can only be saved again once the description is shortened.
+- **`ExtensionJobProgress`** instead of (or on top of) the request status, for a progress bar.
+- **Activity log**: the panel offers no way to translate an extension's activity events (`eggswitch:...` shows as its raw key).
+- **CI**: the backend has no automated suite (its checks need a real node, a disposable server and disposable eggs), so CI runs the frontend checks (typecheck, Vitest, build) and, for PHP, only `php -l` and `composer validate`.
+- **Switch rate limit per server**: `/reinstall` allows 5 requests per 6 hours per user, so an owner of several servers shares one counter between them, and a refused request (wrong confirmation name) also counts. A limiter keyed on the server would be fairer.
+- **Start of the reinstall**: opening the "Switch game" tab at the very moment a request moves to `wiping`, before the page knows the server is installing, briefly shows "This server cannot be switched right now: it is suspended…" instead of the progress view; it corrects itself within seconds. A neutral "busy" message on that 409 would avoid it.
+- **Contract for other extensions**: a public method returning a request's state by id (today a caller reads the model), and returning the `failed` request to the caller of `requestReinstallForAddon()` instead of passing the exception through when the switch without backup fails, so the caller can show the reason.
 
-## CI only checks PHP syntax
+## Known limits
 
-The GitHub Actions workflow (`.github/workflows/check.yml`) only runs `php -l`. Worth adding:
-
-- **TypeScript type-check**: the components import panel modules (`@/state/server`, `@/api/http`…), so they can't compile on their own. The job would fetch the panel at a pinned version, install its dependencies, copy `components/sections` into it and run `tsc` with its `tsconfig.json`.
-- **YAML validation** of `conf.yml` and `components/Components.yml`.
-
-## Events show up under their raw key
-
-The Activity tab shows `eggswitch.reinstall` instead of a sentence: there's no `eggswitch` entry in `resources/lang/en/activity.php`. Blueprint has no way to add translations to that file durably, and a manual edit would be overwritten by the next panel update.
-
-## Activity log order
-
-The panel sorts the log by timestamp, to the second, with no tiebreaker. The extension spaces its events one second apart to keep them in order, which costs two to three seconds per request. The real fix (also sorting by `id` in the panel's two `ActivityLogController`s) is a panel patch, which an extension can't make durable.
-
-## A failed request isn't shown to the user
-
-`GET /status` only returns the active request. When a request fails in the background (backup failed, timeout, Wings unreachable), the "Switch game" tab simply goes back to its initial state: the reason (`failed_reason`) isn't visible anywhere to the user, and the Activity tab shows at best a failure event (none on a timeout or an impossible backup). Even a successful switch without a backup shows no message: the request moves to `done`, which isn't an active state, and the form reappears unchanged. Doing this properly means deciding how long a failure stays displayed, and how it goes away.
-
-## No "restore" button after a switch
-
-To go back after a switch, the user has to restore the safety backup themselves from the Backups tab, and can only get the old egg back through another switch (if it's offered) or through an admin. A button that puts the old egg back and restores the backup would be simpler.
-
-## A request can get stuck in an active state
-
-If the process stops abruptly, the request stays in its active state: in `wiping` (process killed between entering `wiping` and finishing), in `ready_to_wipe` without a backup (no job picks it up), or in `waiting_backup` (a stop, or an unavailable queue, between the request's creation and the job being queued). In all these cases, any new request on that server gets a 409 until the database is fixed. There's no maximum duration or scheduled task that marks these requests as `failed`.
-
-## The egg whitelist isn't rechecked at execution time
-
-The target egg is checked against the whitelist when the request is made. If an admin removes it from the whitelist while a backup is pending, the switch still happens once the backup finishes.
-
-## 403 instead of 404 on someone else's server
-
-A request on another user's server gets a 403. The panel's client API answers 404 in that case, so as not to confirm that a server exists. UUIDs are impossible to guess, but staying consistent with the panel would be cleaner.
-
-## Restricting eggs by node
-
-Every whitelisted egg is offered on every server. An egg that only works on some nodes (ARM architecture, resources, image availability) should be limitable to those nodes.
-
-## Subusers
-
-Only the owner can change the egg. Subusers see the tab but get an error, and a panel admin who doesn't own the server is refused the same way. Opening the action to a subuser would need a dedicated permission, checked in `EggSwitchScopeService::assertOwnsServer()`, and a tab hidden from those who don't have it.
-
-## The "no game available" alert has no colour
-
-When the whitelist has no self-service egg, the tab shows an alert of type `info`. The panel's `Alert` component only supports `warning` and `danger`, so the alert renders without a background or border colour (and TypeScript flags the type). Showing it properly means either using `warning`, or a small styled box of our own.
-
-## To decide: switching to the egg already in use
-
-The server's current egg stays in the list (with a "Current game" badge), and nothing prevents "switching" to it. The result is a full wipe and reinstall of the same game, which can be a feature (start over) or a trap (the user thinks nothing happens). To decide: keep it, label it clearly (for example "Reinstall"), or hide the current egg.
+- **Slow safety backups**: the job waits about ten minutes (20 × 30 s) and then fails the request, even if Wings is still writing the backup (large server, remote storage). 2.0 receives a reliable "backup finished" event, so the job's ceiling could give way to that event plus `eggswitch:recover-stuck`.
+- **Safety backup not locked**: it is an ordinary backup, so the panel's rotation or the user may delete it. Users manage their own backups; an optional lock would be a welcome pull request.
+- **One-second pauses**: `ActivitySpacing::wait()` always sleeps one second, a few times per request (about 2 to 3 seconds in total, in the HTTP request without a backup, in the shared queue worker otherwise), even when the previous event is old. Sleeping only when the previous event of the request is less than a second old would remove most of it.
